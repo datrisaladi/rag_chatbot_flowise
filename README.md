@@ -2,152 +2,144 @@
 
 # RAG Chatbot with Flowise
 
-**A no-code Retrieval-Augmented Generation chatbot that answers questions about your uploaded documents.**
+**A chatbot that answers questions about a document you upload, built in Flowise without writing code**
 
-![Flowise](https://img.shields.io/badge/Flowise-chatflow-4F46E5)
-![Mistral AI](https://img.shields.io/badge/Mistral%20AI-mistral--tiny-FA520F)
-![Gemini Embeddings](https://img.shields.io/badge/Gemini-embedding--001-8E75B2?logo=googlegemini&logoColor=white)
-![LangChain](https://img.shields.io/badge/LangChain-Conversational%20Retrieval%20QA-1C3C3C?logo=langchain&logoColor=white)
+[![Follow @datrisaladi](https://img.shields.io/badge/Follow-@datrisaladi-181717?style=for-the-badge&logo=github)](https://github.com/datrisaladi)
+[![Star this repo](https://img.shields.io/badge/Star-this%20repo-e3b341?style=for-the-badge&logo=github)](https://github.com/datrisaladi/rag_chatbot_flowise)
+
+[![Flowise](https://img.shields.io/badge/Flowise-chatflow-4F46E5)](https://github.com/FlowiseAI/Flowise)
+[![Mistral AI](https://img.shields.io/badge/Mistral%20AI-mistral--tiny-FA520F)](https://mistral.ai/)
+[![Gemini](https://img.shields.io/badge/Gemini-embedding--001-8E75B2?logo=googlegemini&logoColor=white)](https://ai.google.dev/)
+
+[Features](#features) •
+[How it works](#how-it-works) •
+[Quick start](#quick-start) •
+[Limitations](#limitations)
+
+<img src="screenshots/Screenshot%202026-05-30%20140051.png" width="85%" alt="The chatbot listing exam, reporting and gate closing times for three shifts from an uploaded file">
 
 </div>
 
----
-
 ## Overview
 
-This project is a Retrieval-Augmented Generation (RAG) chatbot built visually in [Flowise](https://flowiseai.com/). Uploaded files are split into chunks, embedded with Google Gemini embeddings and stored in an in-memory vector store. When a user asks a question, the most relevant chunks are retrieved and passed to a Mistral AI chat model, which answers using only that context while keeping track of the conversation.
+Finding one detail in a long document is slow. With this chatbot you upload the file and ask in plain language, and it looks up the most relevant passages before answering (retrieval-augmented generation, or RAG). The whole flow is one exported file, `RAG AI Chatflow.json`, that you can import into [Flowise](https://github.com/FlowiseAI/Flowise).
 
-The complete chatflow is exported as `RAG AI Chatflow.json`, so it can be imported into any Flowise instance.
+> **Bottom line:** the screenshot above shows it listing exam timings from an uploaded file. Answer quality has not been measured, and the document index is kept in memory, so it is lost when Flowise stops.
 
 ## Features
 
-- Question answering grounded in uploaded documents
-- Semantic search with Gemini embeddings (`gemini-embedding-001`)
-- Chunking with a recursive character text splitter (chunk size 1000, overlap 200)
-- Conversational memory (buffer memory) for follow-up questions
-- Follow-up questions are rephrased into standalone questions before retrieval
-- A strict response prompt: the bot answers only from the provided context and replies "Hmm, I'm not sure" when the context has nothing relevant
-- Streaming responses
+- Answers questions from the document you upload
+- Remembers the chat, so follow-up questions work
+- Is told to reply "Hmm, I'm not sure" when the document has nothing relevant
+- Shows the answer as it is being written (streaming)
+- Can be changed on the Flowise canvas without code
 
 ## How it works
 
 ```mermaid
 flowchart LR
-    F[File Loader] --> S[Recursive Character<br/>Text Splitter]
-    S --> V[(In-Memory<br/>Vector Store)]
-    E[Gemini Embeddings] --> V
-    V -->|retriever| Q[Conversational<br/>Retrieval QA Chain]
-    M[ChatMistralAI<br/>mistral-tiny] --> Q
-    B[Buffer Memory] --> Q
-    Q --> A[Answer]
+    F["File Loader"] --> V[("In-Memory<br/>Vector Store")]
+    S["Text Splitter"] --> F
+    E["Gemini Embedding"] --> V
+    V -->|"matching chunks"| Q["Conversational<br/>Retrieval QA Chain"]
+    M["MistralAI<br/>mistral-tiny"] --> Q
+    B["Buffer Memory"] --> Q
+    Q --> A["Answer"]
 ```
 
-| Node | Configuration |
-| --- | --- |
-| File Loader | Loads documents per page |
-| Recursive Character Text Splitter | `chunkSize: 1000`, `chunkOverlap: 200` |
+1. **Split:** the file is cut into chunks of up to 1000 characters, with 200 characters of overlap.
+2. **Embed:** Gemini turns each chunk into a vector, which goes into the in-memory store.
+3. **Rephrase:** a follow-up question is rewritten so that it makes sense without the earlier chat.
+4. **Retrieve:** the store returns the chunks closest to the question.
+5. **Answer:** Mistral writes a reply from those chunks.
+
+### Node settings
+
+| Node | Settings in the exported file |
+|---|---|
+| File Loader | PDFs are loaded one document per page |
+| Recursive Character Text Splitter | Chunk size `1000`, overlap `200` |
 | Google Gemini Embedding | `gemini-embedding-001`, task type `RETRIEVAL_DOCUMENT` |
-| In-Memory Vector Store | Stores and retrieves the embedded chunks |
-| ChatMistralAI | `mistral-tiny`, temperature `0.9`, streaming on |
+| In-Memory Vector Store | Top K left empty (the node's default is 4) |
+| MistralAI | `mistral-tiny`, temperature `0.9`, streaming on |
 | Buffer Memory | Memory key `chat_history` |
-| Conversational Retrieval QA Chain | Custom rephrase and response prompts |
+| Conversational Retrieval QA Chain | Custom rephrase and response prompts, source documents off |
 
-## Screenshots
+<p align="center">
+  <img src="screenshots/Screenshot%202026-05-30%20135836.png" width="85%" alt="The seven connected nodes on the Flowise canvas">
+</p>
 
-### Chatflow
+## Quick start
 
-![Flowise chatflow](screenshots/Screenshot%202026-05-30%20135836.png)
+**You need:**
 
-### Chatbot answering from an uploaded file
+- Node.js, in a version supported by [Flowise](https://github.com/FlowiseAI/Flowise), or access to a running Flowise instance
+- A [Mistral AI](https://console.mistral.ai/) API key
+- A [Google Gemini](https://aistudio.google.com/) API key
 
-![Chatbot demo](screenshots/Screenshot%202026-05-30%20140051.png)
+These commands are the same on Windows, macOS and Linux:
 
-## Tech stack
+```bash
+git clone https://github.com/datrisaladi/rag_chatbot_flowise.git
+cd rag_chatbot_flowise
+npm install -g flowise
+npx flowise start
+```
 
-- **Flowise** - visual LLM orchestration (LangChain-based)
-- **Mistral AI** - chat model
-- **Google Gemini** - embeddings
-- **In-Memory Vector Store** - retrieval
-- **Conversational Retrieval QA Chain** with Buffer Memory
+Open `http://localhost:3000`, then:
+
+1. Create a new chatflow, open the settings menu and choose **Load Chatflow**. Select `RAG AI Chatflow.json`.
+2. On the **MistralAI** node, add a credential with your Mistral key.
+3. On the **Google Gemini Embedding** node, add a credential with your Gemini key.
+4. Upload your document in the **File Loader** node and save the chatflow.
+5. Click the green database button to upsert (index) the document.
+6. Open the chat with the purple button and ask a question.
+
+You should get an answer based on your file. The export contains no API keys and no document, so steps 2 to 4 are required.
 
 ## Project structure
 
 ```
 rag_chatbot_flowise/
-├── RAG AI Chatflow.json     # Exported Flowise chatflow
+├── RAG AI Chatflow.json                    Exported chatflow to import into Flowise
 ├── screenshots/
-│   ├── Screenshot 2026-05-30 135836.png   # Chatflow canvas
-│   ├── Screenshot 2026-05-30 140051.png   # Chat demo
-│   └── placeholder.txt
+│   ├── Screenshot 2026-05-30 135836.png    Chatflow canvas
+│   ├── Screenshot 2026-05-30 140051.png    Chat example
+│   └── placeholder.txt                     Unused temporary file
 └── README.md
 ```
 
-## Getting started
+## Limitations
 
-### Prerequisites
+- The index is in memory only. After Flowise restarts, the document has to be embedded again.
+- Staying inside the document is only an instruction in the prompt. The model can still make mistakes, and a temperature of 0.9 makes its wording less predictable.
+- Answers do not show which page or passage they came from.
+- The file's text goes to Google for embedding, and the matching chunks go to Mistral. Do not upload private documents unless you are fine with that.
+- There is no test set, so accuracy is unknown.
 
-- Node.js 18+ (to run Flowise locally) or access to a Flowise instance
-- A Mistral AI API key
-- A Google AI (Gemini) API key
+## Troubleshooting
 
-### Installation
+| Problem | Fix |
+|---|---|
+| The bot says "Hmm, I'm not sure" to everything | Check that a file is uploaded and that you upserted it after the last restart. |
+| A credential error when you upsert or chat | Select your own credentials on both the MistralAI and Gemini nodes. |
 
-```bash
-git clone https://github.com/datrisaladi/rag_chatbot_flowise.git
-cd rag_chatbot_flowise
+## Next steps
 
-npm install -g flowise
-npx flowise start
-```
-
-Flowise starts on `http://localhost:3000` by default.
-
-### Configuration
-
-The exported chatflow does not include any API keys. After importing it, create credentials in Flowise and select them on the matching nodes:
-
-| Node | Credential |
-| --- | --- |
-| ChatMistralAI | Mistral AI API key |
-| Google Gemini Embedding | Google Generative AI API key |
-
-### Usage
-
-1. Open Flowise and create a new chatflow.
-2. Use **Load Chatflow** (settings menu) to import `RAG AI Chatflow.json`.
-3. Attach your credentials to the Mistral and Gemini nodes.
-4. Upload a document in the **File Loader** node.
-5. Save the chatflow and use **Upsert** (database icon) to embed the document into the vector store.
-6. Open the chat panel and ask questions about the document.
-
-Because the vector store is in memory, documents need to be upserted again after Flowise restarts.
-
-## Roadmap
-
-- Show source citations with each answer
-- Support multiple documents at once
-- Switch to a persistent vector store
-- Improve the chat UI and add agentic workflows
-- Study assistant features
-
-## Contributing
-
-Contributions are welcome.
-
-1. Fork the repository.
-2. Create a feature branch: `git checkout -b feature/your-feature`
-3. Commit your changes: `git commit -m "Add your feature"`
-4. Push the branch: `git push origin feature/your-feature`
-5. Open a pull request.
-
-## License
-
-No license has been chosen yet.
+- [ ] Show the source passages with each answer
+- [ ] Support several documents at once
+- [ ] Switch to a persistent vector store
 
 ## Author
 
-**Datri Saranya Saladi** - B.Tech CSE (AI/ML), VIT-AP
+**Datri Saranya Saladi** ([@datrisaladi](https://github.com/datrisaladi)), [datri.dev](https://datri.dev)
 
-- GitHub: [@datrisaladi](https://github.com/datrisaladi)
-- Portfolio: [datri.dev](https://datri.dev)
-- LinkedIn: [datri](https://www.linkedin.com/in/datri/)
+## Acknowledgements
+
+- [Flowise](https://github.com/FlowiseAI/Flowise) for the visual builder and its nodes
+- [Mistral AI](https://mistral.ai/) for the chat model
+- [Google Gemini](https://ai.google.dev/) for the embedding model
+
+## License
+
+No license chosen yet. Please ask before reusing it.
